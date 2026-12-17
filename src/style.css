@@ -1,0 +1,286 @@
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/geist-mono.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root { color-scheme: light; background: #fff; }
+* { box-sizing: border-box; }
+html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+body { font-family: 'Geist Mono', ui-monospace, monospace; }
+a { color: inherit; text-decoration: none; }
+:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
+
+.stage {
+  --inset: clamp(44px, min(6.25vw, 11vh), 136px);
+  --muted: #71756d;
+  --ink: #292c27;
+  --hair: rgba(37, 47, 32, .14);
+  --label: clamp(12px, .95vw, 16px);
+  position: fixed;
+  inset: 0;
+  isolation: isolate;
+  overflow: hidden;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-font-smoothing: antialiased;
+  outline: none;
+  color: var(--ink);
+  background: #fff;
+  font-size: var(--label);
+  letter-spacing: -.035em;
+}
+
+.parting {
+  --p: 0;
+  --footline: calc(max(min(var(--inset), 7.2vh), env(safe-area-inset-bottom, 0px) + 19px) + 5px);
+}
+
+.fresco {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity .45s ease;
+}
+.fresco.ready { opacity: 1; }
+
+.arrow { flex: none; width: 1.05em; height: 1.05em; vertical-align: middle; }
+.arrow.up { rotate: -90deg; }
+.arrow.down { rotate: 90deg; }
+.arrow.out { rotate: -45deg; }
+
+/* The name and social links share an inset and a condensed baseline. */
+.stage header {
+  position: absolute;
+  z-index: 3;
+  top: max(var(--inset), calc(env(safe-area-inset-top, 0px) + 12px));
+  left: max(var(--inset), calc(env(safe-area-inset-left, 0px) + 12px));
+  right: max(var(--inset), calc(env(safe-area-inset-right, 0px) + 12px));
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #555b51;
+  font: 400 clamp(1rem, 1.08vw, 1.4rem)/1 'Geist Mono', ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.027em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+header h1 {
+  margin: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-box: trim-both cap alphabetic;
+  transform: scaleX(.83);
+  transform-origin: left center;
+}
+header h1 a { pointer-events: auto; }
+header h1 a:hover, .entry:hover span {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.socials {
+  position: absolute;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(1.6em, 3vw, 3.2em);
+  transform: scaleX(.83);
+  transform-origin: right center;
+}
+.socials a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  text-transform: uppercase;
+  touch-action: manipulation;
+  pointer-events: auto;
+  transition: color 160ms ease;
+}
+.socials a span { text-box: trim-both cap alphabetic; }
+/* Extend the touch area without moving the type. */
+.socials a::before {
+  content: '';
+  position: absolute;
+  inset: calc(50% - 22px) -.72em;
+}
+.socials .arrow {
+  width: .75em;
+  height: .7em;
+  transform: scaleX(1.2);
+  color: #777;
+  transition: transform 180ms ease, color 160ms ease;
+}
+.socials a:focus-visible { outline-offset: 6px; }
+@media (hover: hover) {
+  .socials a:hover { color: #151814; }
+  .socials a:hover svg { color: inherit; transform: translate(2px, -2px) scaleX(1.2); }
+}
+
+/* Both sheets snap to the viewport. Scroll progress also moves the artwork. */
+.paper-scroll {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+.paper-scroll::-webkit-scrollbar { display: none; }
+.sheet {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+.cue {
+  position: absolute;
+  bottom: var(--footline);
+  left: 50%;
+  transform: translate(-50%, 50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65em;
+  min-height: 44px;
+  text-transform: uppercase;
+  letter-spacing: -.03em;
+  color: #62675e;
+  white-space: nowrap;
+}
+.cover .cue { opacity: clamp(0, calc(1 - 5 * var(--p)), 1); }
+.archive .return { opacity: clamp(0, calc((var(--p) - .86) * 7.15), 1); }
+.cue:hover { color: var(--ink); }
+.cue svg { transition: translate .35s; }
+.cover .cue:hover svg { translate: 0 3px; }
+.return:hover svg { translate: 0 -3px; }
+
+.panel {
+  position: relative;
+  width: min(63vw, 850px);
+  max-height: 58%;
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  translate: 0 calc((var(--p) - 1) * 82vh);
+  opacity: clamp(0, calc((var(--p) - .49) * 2.2), 1);
+}
+.panel[inert] { pointer-events: none; }
+.entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--hair) transparent;
+}
+.entries li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-height: clamp(50px, 7.1vh, 86px);
+  gap: clamp(10px, 1.4vw, 28px);
+  overflow: clip;
+}
+.entries :focus-visible { outline-offset: -2px; }
+.project-list .entry {
+  display: flex;
+  align-items: center;
+  align-self: stretch;
+  width: calc(100% / .83);
+  transform: scaleX(.83);
+  transform-origin: left center;
+  font: 400 clamp(1rem, 1.08vw, 1.4rem)/1.38 'Geist Mono', ui-monospace, monospace;
+  letter-spacing: -.027em;
+  gap: clamp(24px, 3vw, 58px);
+  padding-block: 12px;
+}
+.entry time { color: var(--muted); flex-shrink: 0; font: inherit; letter-spacing: inherit; }
+.entry span { text-wrap: pretty; overflow-wrap: anywhere; }
+.resource-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-right: -5px;
+}
+.resource-link {
+  width: clamp(28px, 2.15vw, 40px);
+  height: 40px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  transition: color .2s, translate .2s;
+}
+.resource-link svg { width: clamp(15px, 1.17vw, 20px); height: auto; stroke-width: 1.7; }
+.resource-link:hover { color: var(--ink); translate: 0 -2px; }
+
+@media (max-width: 900px) {
+  .panel { width: 72vw; }
+  .entries li { gap: 10px; }
+}
+@media (max-width: 740px) {
+  .stage { --inset: clamp(30px, 8.75vw, 44px); --label: 12px; }
+  .panel { width: calc(100% - var(--inset) * 2); max-height: 55%; margin: 0; }
+  .entries li { position: relative; grid-template-columns: 1fr; min-height: 72px; gap: 5px; }
+  .project-list .entry {
+    align-items: flex-start;
+    flex-direction: column;
+    justify-content: center;
+    font-size: clamp(14px, 3.8vw, 16px);
+    gap: 6px;
+    padding-block: 13px;
+  }
+  .entry time { font-size: .92em; }
+  .resource-links { position: absolute; top: 0; right: 0; z-index: 1; gap: 4px; margin: 0; }
+  .resource-link { width: 32px; height: 42px; }
+  .resource-link:last-child { justify-items: end; padding-right: 3px; }
+}
+@media (max-width: 620px) {
+  .stage header { font-size: clamp(.775rem, 3.63vw, .9375rem); }
+}
+@media (max-width: 590px) {
+  .socials { gap: 1.55em; font-size: .94em; }
+  .socials a { min-width: 16px; justify-content: center; }
+  .socials .arrow { display: none; }
+}
+@media (max-width: 375px) {
+  .socials { gap: 1.4em; font-size: .9em; }
+}
+@media (max-height: 600px) {
+  .stage { --inset: clamp(24px, 7vh, 38px); }
+  .stage header { font-size: 13px; }
+}
+@media (max-height: 600px) and (min-width: 741px) {
+  .entries li { min-height: 42px; }
+  .project-list .entry { font-size: 14px; padding-block: 7px; }
+}
+@media (max-width: 360px) {
+  .stage header { font-size: 11.7px; }
+  .stage { --label: 11px; }
+  .cue { font-size: 10px; gap: .5em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+  .panel { translate: none; opacity: 1; }
+}
