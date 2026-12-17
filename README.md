@@ -26,7 +26,7 @@ Open the local address printed by Vite. Save changes to see them in the browser.
 
 - **src/content.js** contains your name, social destinations, email alias, project titles, dates and links. To add a project, copy an entry to the top of the list and give it a unique id. Use YYYY-MM-DD for the date. A project title links to its website if present, otherwise to its article.
 - **src/style.css** sets the typography, alignment and responsive spacing.
-- **src/art.js** controls the hand positions, brush size and automatic reveal on touch devices.
+- **src/art.js** controls the hand positions, brush size and automatic reveal. On touch devices it wanders whenever no finger is down; with a mouse it starts after the cursor rests for 3 seconds (`IDLE_MS`).
 - **index.html** contains the browser title, description, icon links and JavaScript-free fallback.
 - **public/icon.svg** is the teacup favicon. It shows dark ink on light browser themes and light ink on dark ones. public/favicon.ico (dark ink) and public/apple-touch-icon.png (on white) are fallbacks for browsers and home screens that can't use the SVG.
 
