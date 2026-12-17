@@ -1,6 +1,8 @@
 import { createDitherVeil } from './DitherVeil.js';
 
 const clamp = (v, l, h) => Math.min(h, Math.max(l, v));
+// With a mouse, the reveal starts wandering once the cursor has rested this long.
+const IDLE_MS = 3000;
 
 export async function loadImage(src) {
   const image = new Image();
@@ -79,7 +81,7 @@ export function mount(root, image, control) {
   let trail = 0, dirty = true, resetMask = false;
   let x = 0, y = 0, tx = 0, ty = 0, strength = 0;
   let inside = false, keyMode = false, fresh = true;
-  let roaming = false, roamTime = 0, resumeAt = 0;
+  let roaming = false, roamTime = 0, resumeAt = 0, lastMove = performance.now();
   const wake = () => {
     if (!raf && !document.hidden) raf = requestAnimationFrame(frame);
   };
@@ -93,12 +95,16 @@ export function mount(root, image, control) {
     const pose = compose(layout, progress);
     last = now;
     if (!still) time += dt;
-    const auto = !control.progress && mobile.matches && !still && !inside && now >= resumeAt;
+    // Touch screens wander whenever no finger is down. With a mouse, wander once
+    // the cursor has rested, whether it sits over the hands or has left the page.
+    const rested = mobile.matches ? !inside : !keyMode && now - lastMove >= IDLE_MS;
+    const auto = !control.progress && !still && rested && now >= resumeAt;
     if (auto) {
       roamTime += dt;
       [tx, ty] = wander(roamTime, layout);
-      // Resume without painting a long line from the last touch location.
-      if (!roaming) { x = tx; y = ty; }
+      // Resume without painting a long line from the last pointer location, and
+      // fade the brush in so a resting cursor's reveal doesn't jump to the path.
+      if (!roaming) { x = tx; y = ty; strength = 0; }
     }
     if (roaming !== auto) dirty = true;
     roaming = auto;
@@ -172,6 +178,7 @@ export function mount(root, image, control) {
   }
   function pointer(e) {
     if (!e.isPrimary) return;
+    lastMove = performance.now();
     if (e.target.closest('button, a, .panel, input, dialog')) { if (inside) leave(); return; }
     keyMode = false;
     resumeAt = 0;
