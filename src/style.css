@@ -6,10 +6,31 @@
   font-display: swap;
 }
 
-:root { color-scheme: light; background: #fff; }
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/space-grotesk.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Space Grotesk';
+  src: url('/space-grotesk-medium.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  --sans: 'Space Grotesk', system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, monospace;
+  color-scheme: light;
+  background: #fff;
+}
 * { box-sizing: border-box; }
 html, body, #root { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-body { font-family: 'Geist Mono', ui-monospace, monospace; }
+body { font-family: var(--mono); }
 a { color: inherit; text-decoration: none; }
 :focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
 
@@ -70,7 +91,7 @@ a { color: inherit; text-decoration: none; }
   align-items: center;
   justify-content: space-between;
   color: #555b51;
-  font: 400 clamp(1rem, 1.08vw, 1.4rem)/1 'Geist Mono', ui-monospace, monospace;
+  font: 400 clamp(1rem, 1.08vw, 1.4rem)/1 var(--mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -.027em;
   white-space: nowrap;
@@ -136,6 +157,7 @@ header h1 a:hover, .entry:hover span {
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
+  overscroll-behavior-y: none;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
 }
@@ -182,7 +204,7 @@ header h1 a:hover, .entry:hover span {
   user-select: text;
   -webkit-user-select: text;
   translate: 0 calc((var(--p) - 1) * 82vh);
-  opacity: clamp(0, calc((var(--p) - .49) * 2.2), 1);
+  opacity: clamp(0, calc((min(var(--p), var(--spread, 1)) - .49) * 2.2), 1);
 }
 .panel[inert] { pointer-events: none; }
 .entries {
@@ -207,16 +229,18 @@ header h1 a:hover, .entry:hover span {
   display: flex;
   align-items: center;
   align-self: stretch;
-  width: calc(100% / .83);
-  transform: scaleX(.83);
-  transform-origin: left center;
-  font: 400 clamp(1rem, 1.08vw, 1.4rem)/1.38 'Geist Mono', ui-monospace, monospace;
-  letter-spacing: -.027em;
+  font: 500 clamp(1rem, 1.22vw, 1.25rem)/1.35 var(--sans);
+  letter-spacing: -.02em;
   gap: clamp(24px, 3vw, 58px);
   padding-block: 12px;
 }
-.entry time { color: var(--muted); flex-shrink: 0; font: inherit; letter-spacing: inherit; }
-.entry span { text-wrap: pretty; overflow-wrap: anywhere; }
+.entry time {
+  color: var(--muted);
+  flex-shrink: 0;
+  font: 400 .75em/1.3 var(--mono);
+  letter-spacing: -.025em;
+}
+.entry span { text-wrap: balance; hyphens: none; overflow-wrap: anywhere; }
 .resource-links {
   display: flex;
   align-items: center;
@@ -247,11 +271,10 @@ header h1 a:hover, .entry:hover span {
     align-items: flex-start;
     flex-direction: column;
     justify-content: center;
-    font-size: clamp(14px, 3.8vw, 16px);
+    font-size: clamp(16px, 4vw, 17px);
     gap: 6px;
     padding-block: 13px;
   }
-  .entry time { font-size: .92em; }
   .resource-links { position: absolute; top: 0; right: 0; z-index: 1; gap: 4px; margin: 0; }
   .resource-link { width: 32px; height: 42px; }
   .resource-link:last-child { justify-items: end; padding-right: 3px; }
@@ -273,7 +296,7 @@ header h1 a:hover, .entry:hover span {
 }
 @media (max-height: 600px) and (min-width: 741px) {
   .entries li { min-height: 42px; }
-  .project-list .entry { font-size: 14px; padding-block: 7px; }
+  .project-list .entry { font-size: 16px; padding-block: 7px; }
 }
 @media (max-width: 360px) {
   .stage header { font-size: 11.7px; }

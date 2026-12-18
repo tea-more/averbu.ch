@@ -1,9 +1,9 @@
-// React Bits DitherVeil uses a static, full-resolution render beneath the screen.
-// Both effects share one WebGL context. Only the reveal uses full resolution.
+// One texture feeds both the low-resolution Bayer field and the full-resolution
+// hover pass. Both project the same unmodified frame throughout the scroll.
 import { RenderTarget, Texture } from 'ogl';
 import { createStage } from './gpu.js';
 import { maskFragment, bayer } from './shaders.js';
-import { dither, projection, textSpans } from './Dither.js';
+import { dither, projection, textSpans, MAX_OBSTACLES } from './Dither.js';
 import { createCpu } from './iris-cpu.js';
 
 const viewFragment = `#version 300 es
@@ -26,12 +26,11 @@ void main() {
   vec2 px = vec2(vUv.x, 1.0-vUv.y) * uSize;
   vec2 cell = floor(px / uCell);
   vec2 cellUv = (cell+0.5)*uCell/uSize;
-  vec3 silver = texelFetch(tScreen, ivec2(cell), 0).rgb;
-  float reveal = texture(tMask,vec2(cellUv.x,1.0-cellUv.y)).r * uHold;
+  vec4 field = texelFetch(tScreen, ivec2(cell), 0);
+  vec3 silver = field.rgb;
+  float reveal = texture(tMask,vec2(cellUv.x,1.0-cellUv.y)).r * uHold * field.a;
   if (reveal < bayer(cell)) { fragColor = vec4(silver,1.0); return; }
-  vec2 uv = imageUv(vUv);
-  // Keep the artwork in its original coordinates: only the screen dissolves.
-  vec4 chrome = textureLod(tImage, uv, max(0., uDetail - log2(uZoom)));
+  vec4 chrome = handAt(vUv, max(0., uDetail - log2(uZoom)));
   float alpha = smoothstep(0.065, 0.925, chrome.a);
   vec3 color = chrome.rgb / max(chrome.a,0.001);
   fragColor = vec4(mix(silver, color, alpha * uInk), 1.0);
@@ -62,11 +61,17 @@ export function createDitherVeil(canvas, image) {
     uRadius: {value: 120}, uSoftness: {value: 0.51}, uStrength: {value: 0},
     uFade: {value: 1}, uHold: {value: HOLD}
   };
-  shared.tImage = {value: new Texture(gl, {
+  const artwork = new Texture(gl, {
     image, premultiplyAlpha: true, minFilter: gl.LINEAR_MIPMAP_LINEAR, magFilter: gl.LINEAR
-  })};
+  });
+  shared.tImage = {value:artwork};
+  shared.uSplit = {value:.5};
   const field = {
     ...shared, uPointer: {value:[0,0,0]},
+    uChip: {value:[0,0,0,0]}, uChipState: {value:[0,-1,0]},
+    uRipple: {value:[0,0,-1]}, uRippleHalf: {value:[0,0]},
+    uObstacleCount: {value:0}, uObstacleStrength: {value:0},
+    uObstacles: {value:new Array(MAX_OBSTACLES * 4).fill(0)},
     uQuiet: {value:0}, uCue: {value:[0,0,0,0]},
     uName: {value:[0,0,0,0]}, uSocials: {value:[0,0,0,0]},
     uLod: {value: 0}, uTime: {value:0}, uWaveSpeed: {value:0.05},
@@ -79,7 +84,7 @@ export function createDitherVeil(canvas, image) {
   const maskMesh = mesh(maskFragment, brush);
   const fieldMesh = mesh(dither, field);
   const viewMesh = mesh(viewFragment, view);
-  let clear = true, lastField = -1;
+  let clear = true, lastField = -1, lastChip = null;
   return {
     resize({width, height, scale, pixel, dpr, anchor, centerY}, labels) {
       [field.uName.value, field.uSocials.value, field.uCue.value] = textSpans(labels);
@@ -97,18 +102,43 @@ export function createDitherVeil(canvas, image) {
       lastField = -1;
       clear = true;
     },
-    draw({time, x, y, presence, stroke, pose}) {
+    draw({time, x, y, presence, stroke, pose, source, ripple, chip = null, obstacles = [], obstacleStrength = 0}) {
       const [w,h] = shared.uSize.value;
       const point = ([px,py]) => [px / w, 1 - py / h];
       const left = point(pose.left), right = point(pose.right);
-      const changed = shared.uZoom.value !== pose.zoom || shared.uLeft.value[1] !== left[1] ||
+      const changed = artwork.image !== source || shared.uSplit.value !== pose.split ||
+        shared.uZoom.value !== pose.zoom || shared.uLeft.value[1] !== left[1] ||
         shared.uRight.value[1] !== right[1] || field.uQuiet.value !== pose.quiet;
+      artwork.image = source;
+      shared.uSplit.value = pose.split;
       shared.uLeft.value = left;
       shared.uRight.value = right;
+      shared.uOrigin.value[1] = 1 - pose.focusY / h;
       shared.uZoom.value = pose.zoom;
       shared.uInk.value = pose.ink;
       field.uQuiet.value = pose.quiet;
       field.uPointer.value = [x,y,presence];
+      const chipChanged = chip ? chip.some((v,i) => v !== lastChip?.[i]) : !!lastChip;
+      if (chipChanged) {
+        if (chip) field.uChip.value = chip.slice(0,4);
+        field.uChipState.value = chip ? chip.slice(4) : [0,-1,0];
+        lastChip = chip;
+      }
+      const wasRippling = field.uRipple.value[2] >= 0;
+      field.uRipple.value = ripple ? ripple.slice(0,3) : [0,0,-1];
+      if (ripple) field.uRippleHalf.value = [(ripple[3] ?? 0)/2, (ripple[4] ?? 0)/2];
+
+      const count = obstacleStrength ? Math.min(MAX_OBSTACLES, obstacles.length) : 0;
+      const boxes = field.uObstacles.value;
+      let moved = count !== field.uObstacleCount.value || obstacleStrength !== field.uObstacleStrength.value;
+      for (let i = 0; i < count; i++) {
+        for (let j = 0; j < 4; j++) {
+          if (boxes[4*i+j] !== obstacles[i][j]) moved = true;
+          boxes[4*i+j] = obstacles[i][j];
+        }
+      }
+      field.uObstacleCount.value = count;
+      field.uObstacleStrength.value = obstacleStrength;
       if (stroke) {
         brush.tPrev.value = masks[0].texture;
         brush.uFrom.value = stroke.from;
@@ -121,7 +151,7 @@ export function createDitherVeil(canvas, image) {
         clear = false;
         view.tMask.value = masks[0].texture;
       }
-      if (changed || time - lastField >= 1/36 || presence !== 0) {
+      if (changed || chipChanged || moved || ripple || wasRippling || time - lastField >= 1/36 || presence !== 0) {
         field.uTime.value = time;
         renderer.render({scene:fieldMesh,target:screen});
         lastField = time;
@@ -133,7 +163,7 @@ export function createDitherVeil(canvas, image) {
         gl.deleteFramebuffer(m.buffer);
         gl.deleteTexture(m.texture.texture);
       });
-      gl.deleteTexture(shared.tImage.value.texture);
+      gl.deleteTexture(artwork.texture);
       stage.dispose();
     }
   };

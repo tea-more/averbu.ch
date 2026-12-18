@@ -1,0 +1,387 @@
+/* Keep the controls on the same viewport plane as the canvas, including
+   during native scrolling. Gestures still belong to the page scroller. */
+.ask-anchor {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 1;
+}
+
+/* The chip, invitation and composer share a single footprint. The armature
+   supplies a continuous playhead and two crop-aware vertical landmarks. */
+.ask {
+  --g: var(--gesture, var(--fallback, 0));
+  /* Join the dots first, then let the full stroke settle into the palm. */
+  --join: clamp(0, var(--g) / .16, 1);
+  --settle: clamp(0, (var(--g) - .19) / .34, 1);
+  --trim: calc(var(--settle) * var(--settle) * (3 - 2 * var(--settle)));
+  --travel: clamp(0, (var(--g) - .16) / .84, 1);
+  /* Bring both speed and acceleration to zero at the palm and at rest. */
+  --ease: calc(var(--travel) * var(--travel) * var(--travel) *
+    (10 + var(--travel) * (6 * var(--travel) - 15)));
+  --size: clamp(50px, 5.8vh, 58px);
+  --rest: calc(var(--rest-y, 37vh) + var(--size) * .5);
+  --limit: calc(var(--visible-top, 0px) + var(--inset) + 36px);
+  --land: calc(var(--palm-seat, 71vh) + var(--size) * .5);
+  --edge: min(calc(var(--visible-bottom, 100dvh) - var(--tools-room, 49px)),
+              var(--rest) + (var(--land) - var(--rest)) * var(--ease));
+  position: absolute;
+  z-index: 1;
+  bottom: calc(-1 * var(--edge));
+  left: 50%;
+  translate: -50% 0;
+  width: min(clamp(360px, 32vw, 470px), 100% - 2 * var(--inset));
+  max-height: max(var(--size), var(--edge) - var(--limit));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  font: 400 clamp(16px, 1.15vw, 17px)/1.5 var(--sans);
+  letter-spacing: -.012em;
+  color: var(--ink);
+  opacity: clamp(0, 1 - 4.5 * max(var(--p), var(--spread, 0)), 1);
+}
+.ask[data-open="true"] { --fallback: 1; }
+.ask[inert] { pointer-events: none; }
+.ask button, .ask textarea {
+  appearance: none;
+  background: none;
+  border: 0;
+  color: inherit;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  letter-spacing: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.ask button { cursor: pointer; touch-action: manipulation; }
+.ask button:disabled { cursor: default; }
+.ask button:focus-visible { outline: 1px solid #777c76; outline-offset: 1px; }
+.ask .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.ask-dock {
+  /* The renderer sets one Bayer cell in CSS pixels for every stroke. */
+  --dot: var(--dot-size, 3px);
+  --rim-offset: calc(-.5 * var(--dot));
+  --seal: clamp(0, (var(--g) - .11) / .05, 1);
+  position: relative;
+  flex: none;
+  border-radius: calc(var(--size) * .5);
+  color: #60655d;
+  background: rgb(255 255 255 / var(--seal));
+  box-shadow: 0 2px 3px rgb(19 28 23 / calc(.03 * var(--trim))),
+              0 8px 25px -7px rgb(29 36 29 / calc(.105 * var(--trim)));
+}
+/* Expand the ink from the center of each Bayer dot, following the exact
+   cell pitch and phase until the stroke is continuous around both ends. */
+.ask-rim {
+  --grid: calc(1 - var(--trim));
+  --reach: calc(var(--dot) * var(--join) * 1.75);
+  --pitch: calc(2 * var(--dot));
+  position: absolute;
+  pointer-events: none;
+  top: calc(var(--rim-top, 0px) * var(--grid) + var(--rim-offset));
+  bottom: calc(var(--rim-bottom, 0px) * var(--grid) + var(--rim-offset));
+  left: calc(var(--rim-left, 0px) * var(--grid) + var(--rim-offset));
+  right: calc(var(--rim-right, 0px) * var(--grid) + var(--rim-offset));
+  border-radius: calc((var(--size) + var(--dot)) * .5);
+  color: color-mix(in srgb, #91958f, #c5c9c3 calc(var(--trim) * 100%));
+  box-shadow: inset 0 0 0 var(--dot) currentColor;
+  opacity: clamp(0, var(--join) * 3, 1);
+  mask: radial-gradient(circle, #000 calc(var(--reach) - .45px), transparent calc(var(--reach) + .45px))
+    var(--rim-offset) var(--rim-offset) / var(--pitch) var(--pitch);
+}
+.ask-launch, .call-chip, .composer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: var(--size);
+  border-radius: inherit;
+}
+.call-chip { padding: 0 11px; }
+.ask .ask-launch { padding-right: 10px; justify-content: flex-end; }
+.ask-dock > .tea, .ask-label {
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  translate: 0 -50%;
+}
+.ask-dock > .tea { left: 18px; opacity: calc(1 - var(--join)); }
+.ask-label {
+  left: 50%;
+  translate: -50% -50%;
+  white-space: nowrap;
+  transition: color .2s;
+}
+.ask-launch:hover .ask-label { color: #333731; }
+.tea {
+  width: 17px;
+  height: 17px;
+  shape-rendering: crispEdges;
+  color: #535950;
+}
+.tea .steam:nth-child(2) { opacity: .55; }
+.tea .steam:last-child { color: #5267c4; }
+.ask .send-mark, .call-mark {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.ask .send-mark {
+  background: #262d200e;
+  color: #777b74;
+  transition: color .2s, background-color .2s, transform .2s;
+}
+.ask-launch:hover .send-mark, .composer .send-mark:enabled { background: #333630; color: white; }
+.composer .send-mark:disabled {
+  background: color-mix(in srgb, #333630, #f1f2ef calc(var(--join) * 100%));
+  color: color-mix(in srgb, white, #777b74 calc(var(--join) * 100%));
+  transition: none;
+}
+.composer .send-mark:enabled:hover { background: #171915; }
+.composer .send-mark:active { transform: scale(.93); }
+
+/* The loading wave and outline are part of the Bayer field behind the text. */
+.call-chip {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  font-size: .96em;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.3;
+  color: #464b43;
+  text-shadow: 0 0 3px white, 0 0 2px white;
+}
+.call-mark > span { display: grid; place-items: center; animation: roll .33s ease-out both; }
+.call-chip .steam { animation: steam 1.8s infinite ease-in-out; }
+.call-chip .steam:last-child { animation-delay: -.74s; }
+.call-copy { padding: 0 6px; text-align: center; }
+.progress-number { min-width: 4ch; font-size: .94em; text-align: right; margin-right: 4px; }
+/* Two impressions of the same reflections as the chrome sculpture.
+   The outer one blooms, the inner one traces the lip of the capsule. */
+.ask-dock[data-glow="true"]::before,
+.ask-dock[data-glow="true"]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(114deg, #291141, #ec147a 10%, #ff8933 16%, #fff3e3 18%,
+    #6edfee 24%, #3558d7 32%, #a8f6ff 41%, #fff 46%, #6846bd 53%,
+    #611342 59%, #fa217e 65%, #fc9441 70%, #fff2e1 74%, #56dbf4 82%, #5352b8 94%, #50134a);
+  background-size: 190% 100%;
+  animation: glint 1s both;
+}
+.ask-dock[data-glow="true"]::before {
+  --peak: .52;
+  filter: blur(11px);
+}
+.ask-dock[data-glow="true"]::after {
+  inset: var(--rim-offset);
+  padding: var(--dot);
+  border-radius: calc((var(--size) + var(--dot)) * .5);
+  mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+  mask-composite: exclude;
+}
+.call-chip[data-state="done"] { color: #302c3d; }
+.call-chip[data-state="done"]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: #fffffff2;
+  animation: glint 1s both;
+}
+.call-chip[data-state="done"] .call-mark { color: #503774; }
+.call-chip[data-state="done"]::after, .call-chip[data-state="error"]:has(.call-copy:last-child)::after {
+  content: ''; width: 32px;
+}
+.call-chip[data-state="error"] { animation: nudge .32s ease; }
+.ask .retry-model { color: #7f4d3d; padding-block: 10px; text-decoration: underline; text-underline-offset: 3px; }
+.ask .retry-model::after { content: ''; position: absolute; inset: 0; }
+.call-chip .thinking { margin-right: 6px; }
+.thinking { display: inline-flex; gap: 4px; align-items: center; height: 1.45em; }
+.thinking i { width: 3px; height: 3px; background: currentColor; animation: think 1.1s infinite; }
+.thinking i:nth-child(2) { animation-delay: .13s; }
+.thinking i:nth-child(3) { animation-delay: .26s; }
+
+/* The renderer follows the visible edges of each message and the entire row. */
+.message-window, .chat-tools {
+  opacity: clamp(0, (var(--g) - .32) * 2.25, 1);
+}
+.chat-tools {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 2px 7px 2px 14px;
+  border-radius: 18px;
+  background: white;
+  color: #6c7169;
+  font-size: clamp(12.5px, 1.02vw, 14px);
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.35;
+}
+.utilities { flex: none; display: flex; align-items: center; white-space: nowrap; }
+.model, .confirm { display: inline-flex; align-items: center; gap: 6px; }
+.model { min-width: 0; margin-right: auto; }
+.model .tea { width: 15px; height: 15px; flex: none; }
+.model-copy { min-width: 0; overflow-wrap: anywhere; }
+.model-name { white-space: nowrap; color: #535950; }
+.accelerator { display: inline-block; max-width: 100%; vertical-align: top; text-wrap: balance; color: #72766f; }
+.rate { color: #70746e; margin-right: 4px; font: 400 .92em/1.35 var(--mono); letter-spacing: -.025em; }
+.ask .tool {
+  width: 31px;
+  height: 31px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  transition: background-color .15s, color .15s;
+}
+.tool:disabled { opacity: .4; }
+.tool:enabled:hover { background: #f2f3f0; color: #272925; }
+.confirm button:first-child { color: #995239; }
+.confirm button:hover { text-decoration: underline; }
+.message-window {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-height: 0;
+  /* Keep the thumb above the input visible. This space collapses when
+     the on-screen keyboard raises the composer above the hand. */
+  margin-bottom: max(0px, var(--edge) - var(--size) - var(--thumb-y, 61vh));
+}
+.transcript {
+  display: flex;
+  flex-direction: column-reverse;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #20281c26 transparent;
+  overflow-anchor: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.transcript > * { flex: none; }
+.transcript[data-above="true"] {
+  mask-image: linear-gradient(transparent, #000 min(42px, 26%));
+}
+.turns { list-style: none; padding: 8px 3px 16px; margin: 0; }
+.turns li {
+  overflow-wrap: anywhere;
+  animation: appear .26s ease-out;
+  width: fit-content;
+  max-width: 93%;
+  padding: 10px 15px;
+  border-radius: 18px 18px 18px 6px;
+  background: white;
+  box-shadow: 0 0 0 1px #292c271a, 0 3px 9px #131c1707;
+}
+.turns li + li { margin-top: 14px; }
+.turns p { white-space: pre-wrap; margin: 0; }
+.turns .user {
+  background: #f0f1ef;
+  margin-left: auto;
+  max-width: 86%;
+  border-radius: 18px 18px 6px;
+  box-shadow: none;
+}
+.caret { display: inline-block; width: 5px; height: 1em; margin-left: 3px; vertical-align: -.13em;
+  animation: blink 1s steps(1) infinite; background: #535950; }
+.ask .latest {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  bottom: 8px;
+  left: 50%;
+  translate: -50%;
+  width: 30px;
+  height: 30px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #15191322, 0 3px 10px #161f1912;
+}
+.latest svg { rotate: 180deg; }
+.starters { padding: 4px 3px 14px; display: grid; justify-items: start; gap: 10px; }
+.ask .starters button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 14px;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 0 0 1px #292c2721;
+  color: #62675e;
+  text-align: left;
+  transition: color .16s;
+}
+.starters svg { width: 16px; color: #90958d; transition: transform .18s; }
+.starters button:hover { color: #191c17; }
+.starters button:hover svg { transform: translateX(3px); }
+.fault { color: #914833; font-size: .9em; }
+.ask .composer { padding: 9px 10px 9px 18px; gap: 10px; align-items: flex-end; }
+.ask textarea {
+  field-sizing: content;
+  padding-block: calc((var(--size) - 40px) / 2);
+  min-width: 0;
+  flex: 1;
+  resize: none;
+  color: #262923;
+  caret-color: rgb(38 41 35 / var(--seal));
+  outline: none;
+  line-height: 22px;
+  max-height: min(88px, 11vh);
+  user-select: text;
+  -webkit-user-select: text;
+  scrollbar-width: thin;
+}
+.composer .send-mark { margin-bottom: calc((var(--size) - 50px) / 2); }
+@keyframes appear { from { opacity: 0; transform: translateY(4px); } }
+@keyframes think { 0%, 60%, 100% { opacity: .28; } 30% { opacity: 1; } }
+@keyframes blink { 50% { opacity: .1; } }
+@keyframes roll { from { opacity: 0; transform: translateY(75%); filter: blur(2px); } }
+@keyframes steam { 0%, 100% { transform: translateY(1px); opacity: .2; } 45% { transform: none; opacity: 1; } }
+@keyframes glint {
+  from { opacity: 0; background-position: 0% 50%; }
+  19%, 48% { opacity: var(--peak, 1); }
+  to { opacity: 0; background-position: 100% 50%; }
+}
+@keyframes nudge { 25% { transform: translateX(-3px); } 65% { transform: translateX(2px); } }
+
+@media (max-width: 650px) {
+  .ask { width: min(390px, 100% - 42px); }
+  .ask .tool { width: 35px; height: 36px; }
+  .chat-tools { padding: 1px 6px 1px 12px; }
+  .model-copy { text-wrap: balance; }
+  .accelerator { display: inline; vertical-align: baseline; }
+  .ask .starters button { padding-block: 10px; }
+}
+@media (max-height: 570px) {
+  .ask { --size: 46px; --limit: calc(var(--visible-top, 0px) + var(--inset) + 22px); }
+  .chat-tools { min-height: 28px; margin: 0; }
+  .ask .tool { height: 28px; }
+  .turns { padding-block: 5px 9px; }
+  .turns li + li { margin-top: 8px; }
+  .ask .starters button { padding-block: 5px; }
+  .starters { padding-block: 3px 6px; }
+  .ask textarea { padding-block: 3px; }
+  .ask .composer { padding-block: 7px; }
+  .composer .send-mark { margin-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask *, .ask, .ask-dock::before, .ask-dock::after { animation: none !important; transition: none !important; }
+}

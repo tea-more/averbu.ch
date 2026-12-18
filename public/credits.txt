@@ -6,9 +6,9 @@ https://creativecommons.org/licenses/by/4.0/
 
 The model builds on “Hand” by Artec 3D (https://skfb.ly/6GW88) and “Low Poly Human Hands (All Quads)” by Jeremy E. Grayson (https://skfb.ly/6NUy9), both credited by Loïc Norgeot under Creative Commons Attribution.
 
-For The Interval, the forearms were extended, the meshes were smoothed, and the pose was adjusted slightly. Chrome materials and custom studio lighting follow the smoothed surface of the model. It was made in Blender 4.5 with Cycles and framed for an interactive Bayer reveal.
+For The Interval, the forearms were extended, the meshes were smoothed, and the hands were rigged in Blender for the turn from reaching fingers to an open palm. Chrome materials and custom studio lighting follow the smoothed surface of the model. It was made in Blender 4.5 with Cycles and framed for an interactive Bayer reveal.
 
-Dither and DitherVeil adapted from the supplied React Bits components.
+Dither, DitherVeil and the download chip adapted from the supplied React Bits Dither, DitherVeil and CallChip components.
 Classic noise routines adapted from webgl-noise by Stefan Gustavson and Ashima Arts.
 Rendering library: OGL by Nathan Gordon, Unlicense.
 
@@ -36,6 +36,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+
+Space Grotesk Regular and Medium
+
+Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 
 Geist Mono Regular
 
@@ -138,3 +142,17 @@ Lucide file-text, globe and github geometry from the supplied work list.
 Copyright (c) 2022 Lucide Contributors. Copyright (c) 2013–2022 Cole Bemis.
 Permission to use, copy, modify, and/or distribute this software for any purpose with or without fee is hereby granted, provided that the above copyright notice and this permission notice appear in all copies.
 THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+Ask
+
+The assistant is Qwen3-0.6B by Alibaba Cloud, licensed under the Apache License, Version 2.0.
+https://huggingface.co/Qwen/Qwen3-0.6B
+https://www.apache.org/licenses/LICENSE-2.0
+The site uses the four-bit GGUF conversion published by Unsloth. Each visitor's browser downloads that file from Hugging Face and keeps its own copy. The base weights remain on Hugging Face.
+https://huggingface.co/unsloth/Qwen3-0.6B-GGUF
+
+The site hosts a separate LoRA adapter for Qwen3-0.6B. It was trained for this site to select a topic from a guide to Timor’s work and background. It has been converted to F16 GGUF. The Qwen license is included in qwen-license.txt.
+
+The model runs on llama.cpp, compiled to WebAssembly and WebGPU by wllama. Both are under the MIT License, printed above for React, with these notices.
+wllama: Copyright (c) 2024 Xuan Son NGUYEN
+llama.cpp: Copyright (c) 2023-2026 The ggml authors
