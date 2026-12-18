@@ -1,0 +1,12 @@
+# Only reviewed pipeline code belongs here. Keep all inputs and outputs outside Git.
+*
+!.gitignore
+!README.md
+!ask
+!example.py
+!test.py
+!train.py
+!requirements.txt
+!cluster.sh
+!job.sh
+!convert.sh

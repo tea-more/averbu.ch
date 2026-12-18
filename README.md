@@ -47,6 +47,10 @@ Scroll within the conversation to read earlier replies. Use the down arrow to re
 - **Content.** Qwen selects a single topic. src/ask/guide.js checks the request, handles named topics and resolves short follow-ups against the most recent matching answer. src/ask/Answer.jsx uses links from src/content.js. The model can still misunderstand a question. Only the reviewed public export belongs in this repository. Keep all training inputs and private notes separate.
 - **Configuration.** src/ask/config.js sets the pinned GGUF address, and context size. The model host must allow cross-origin requests. The controls and progress indicator are in src/ask/Ask.jsx and src/ask/CallChip.jsx.
 
+## Training
+
+[Training and export instructions](training/README.md) cover the local review process, an offline fictional example, the single-GPU LoRA job and verification of its GGUF export. Supply your own private data directory outside the checkout. The website build has no dependency on training data, Python or a cluster.
+
 ## Artwork
 
 The website uses 61 transparent WebP frames in public/frames, rendered from the rigged Blender scene. src/sequence.js plays them in either direction and keeps a rolling window of decoded images. src/gap.js supplies the split positions between the hands. Update those bounds if replacing the artwork. The animation respects reduced motion.
