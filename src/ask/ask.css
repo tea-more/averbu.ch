@@ -364,6 +364,7 @@
 
 @media (max-width: 650px) {
   .ask { width: min(390px, 100% - 42px); }
+  .call-chip[data-state="fetching"] { font-size: clamp(13px, 4.1vw, .96em); }
   .ask .tool { width: 35px; height: 36px; }
   .chat-tools { padding: 1px 6px 1px 12px; }
   .model-copy { text-wrap: balance; }

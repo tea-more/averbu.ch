@@ -49,7 +49,7 @@ export function CallChip({ state }) {
   const loading = cached || phase === 'starting' || phase === 'fetched';
   const percent = Math.floor(chipProgress(state) * 100);
   const label = error ? errors[reason] ?? 'Couldn’t load chat' : done ? 'Ready' :
-    loading ? 'Starting ' + model.name : 'Downloading ' + model.megabytes + ' MB';
+    loading ? 'Starting ' + model.name : 'Downloading Model Weights';
   const glyph = done ? 'done' : error ? 'retry' : 'tea';
   return (
     <div className="call-chip" data-state={error ? 'error' : done ? 'done' : loading ? 'starting' : 'fetching'}>
