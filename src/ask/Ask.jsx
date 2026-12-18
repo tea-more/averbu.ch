@@ -111,7 +111,7 @@ function ChatTools({ state, close }) {
   );
 }
 
-export function Ask({ active, requested, toggle, control }) {
+export function Ask({ active, requested, toggle, onQuestion, control }) {
   const state = useSyncExternalStore(ask.subscribe, ask.snapshot);
   const { phase, busy } = state;
   const [invited, setInvited] = useState(false);
@@ -193,6 +193,7 @@ export function Ask({ active, requested, toggle, control }) {
     if (!text || busy || !ready) return;
     setDraft('');
     ask.send(text);
+    onQuestion();
     field.current.focus({ preventScroll: true });
   }
   function keys(event) {

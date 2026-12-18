@@ -7,6 +7,7 @@ import { Arrow } from './Arrow.jsx';
 import { Ask } from './ask/Ask.jsx';
 import { preload } from './ask/store.js';
 import { watchChatBack } from './chat-back.js';
+import { startAnalytics } from './analytics.js';
 import './style.css';
 
 const artwork = document.querySelector('link[as="image"]').href;
@@ -14,10 +15,19 @@ const offline = artwork.startsWith('data:');
 const home = offline ? '#' : new URL('../', artwork).pathname;
 const work = offline ? '#work' : home + 'work/';
 const chat = home + 'ask/';
+const conversation = home + 'chat/';
+const currentPath = () => location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
 function page() {
   if (offline) return location.hash === work ? 'work' : 'home';
-  const path = location.pathname.replace(/index\.html$/, '').replace(/\/?$/, '/');
-  return path === work ? 'work' : path === chat ? 'ask' : 'home';
+  const path = currentPath();
+  return path === work ? 'work' : path === chat || path === conversation ? 'ask' : 'home';
+}
+
+// A shared URL or a reload opens the composer. Only a new question enters
+// the conversation view. Keep Back working with a single history entry.
+if (!offline && currentPath() === conversation) history.replaceState(history.state, '', chat);
+function startConversation() {
+  if (currentPath() === chat) history.replaceState(history.state, '', conversation);
 }
 const initial = page();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -179,7 +189,8 @@ function Portfolio() {
       <Header goHome={event => navigate(event)} />
       <div className="paper-scroll" ref={scroller} onScroll={handleScroll}>
         {!offline && <div className="ask-anchor">
-          <Ask active={!away} requested={asking} toggle={toggleChat} control={controller.current} />
+          <Ask active={!away} requested={asking} toggle={toggleChat}
+            onQuestion={startConversation} control={controller.current} />
         </div>}
         <div className="sheet cover">
           <a className="cue" href={work} onClick={event => navigate(event, true)} inert={active}>
@@ -201,3 +212,4 @@ function Portfolio() {
 // parallel with the artwork. The portable HTML file has no WASM server.
 if (!offline) preload();
 createRoot(document.getElementById('root')).render(<Portfolio />);
+if (!offline && import.meta.env.PROD) startAnalytics(window);

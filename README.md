@@ -13,6 +13,21 @@ Every push to `main` builds the site and publishes it to GitHub Pages at averbu.
 
 `npm run build` also writes **Preview.html**, a single offline copy with both fonts, code and artwork embedded. It is ignored by git. It uses a local #work link, so use the hosted /work/ address when sharing your projects. It leaves out Ask, which needs a network connection.
 
+## Web analytics
+
+Open [Cloudflare Web Analytics](https://dash.cloudflare.com/?to=/:account/web-analytics) and select **averbu.ch**. Use **Visits** for incoming visits and **Country** and **Referer** to see where they came from. A visitor can make several visits. Use **Page views** and filter by **Path** to compare views within the site.
+
+| Path | What it shows |
+| --- | --- |
+| `/` | Home |
+| `/work/` | Project list |
+| `/ask/` | Chat opened, including a restored conversation |
+| `/chat/` | Conversation view after sending a question or choosing a starter |
+
+The first submission replaces the current chat URL so Back still closes chat in one step. Follow-up messages keep the same path. Reloading or sharing `/chat/` opens `/ask/`. Treat conversation views as an estimate of engagement. Navigation back to a conversation can add a view, and content blockers or browsers that miss in-page route changes can undercount it.
+
+Only the production site at `https://averbu.ch` loads the Cloudflare beacon. The app passes fixed paths and keeps messages, answers and IDs out of analytics. The script is configured in `src/analytics.js` with a public site token.
+
 ## Edit the site
 
 With Node.js 22.15 or later and npm installed, open a terminal in the folder containing package.json and run these commands.

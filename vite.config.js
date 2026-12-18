@@ -9,9 +9,9 @@ export default defineConfig({
     name: 'portfolio-pages',
     enforce: 'post',
     generateBundle(_, bundle) {
-      // Static hosts can serve a direct visit to /work/ or /ask/ without a rewrite rule.
+      // Each client-side route needs a real page for direct visits on GitHub Pages.
       const home = bundle['index.html'].source;
-      for (const [folder, title] of [['work', 'Projects'], ['ask', 'Ask']]) {
+      for (const [folder, title] of [['work', 'Projects'], ['ask', 'Ask'], ['chat', 'Ask']]) {
         const source = home
           .replace(/<title>(.*?)<\/title>/, `<title>$1 — ${title}</title>`)
           .replace(/(href|src)="\.\//g, '$1="../');
