@@ -30,7 +30,7 @@ cleanup() {
 trap cleanup EXIT
 echo "$run" >> "$out/remote.txt"
 
-# Only send these scripts and the generated menu, questions and target letters.
+# Only send these scripts and the reviewed training and validation messages.
 export COPYFILE_DISABLE=1
 tar cf - job.sh train.py convert.sh requirements.txt -C "$out" dataset.json |
   remote "cd \"\$HOME/$run\" && umask 077 && tar xf -"

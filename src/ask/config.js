@@ -1,5 +1,3 @@
-// Keep the base model, LoRA adapter and guide label order compatible.
-
 // Qwen3 0.6B at four bits per weight, in the GGUF format that llama.cpp and Ollama
 // read. The address names one commit, so a copy saved in a visitor's browser
 // never goes stale.
@@ -9,7 +7,7 @@ export const model = {
   megabytes: 397,
 };
 
-// One short menu and a single question, never the whole transcript. Limit
+// Use short excerpts and at most one previous question. Limit
 // both the context and the temporary prompt-processing buffers on iOS.
 export const context = (lean, ios) => ({
   n_ctx: ios ? 1024 : lean ? 2048 : 4096,

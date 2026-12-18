@@ -7,8 +7,10 @@ import { model, context } from './config.js';
 import { isIOS } from './device.js';
 
 import adapterURL from './adapter.gguf?url';
-import guide from './guide.json' with { type: 'json' };
-import { answer } from './guide.js';
+import notes from './knowledge.json' with { type: 'json' };
+import { createContext } from './context.js';
+
+const contextFor = createContext(notes);
 
 // Note the progress of a download every 8 MB instead of every 256, so a visitor
 // who leaves part-way picks up close to where they stopped.
@@ -44,13 +46,17 @@ export const stop = () => wllama.exit();
 // Vite gives the small adapter a content-addressed URL.
 export async function start(file, {gpu, lean}, signal) {
   const response = await fetch(adapterURL, { signal });
-  if (!response.ok) throw new Error('Could not load the local selector');
+  if (!response.ok) throw new Error('Could not load the local LoRA adapter');
   const blob = await response.blob();
   async function load(n_gpu_layers) {
     signal?.throwIfAborted();
     await wllama.loadModel(file, { ...context(lean, isIOS()), n_gpu_layers, lora_adapters: [{blob}] });
     signal?.throwIfAborted();
-    await classify('Hi', signal);
+    // Warm the model and verify the backend can decode before inviting input.
+    await wllama.createChatCompletion({
+      messages: [{role:'user', content:'Hello'}], max_tokens: 2,
+      temperature: 0, abortSignal: signal,
+    });
   }
   if (gpu) {
     try {
@@ -66,18 +72,22 @@ export async function start(file, {gpu, lean}, signal) {
   return false;
 }
 
-const keys = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.slice(0, guide.ids.length);
-
-export async function classify(question, abortSignal) {
-  const result = await wllama.createChatCompletion({
-    messages: [{role:'system', content:guide.system}, {role:'user', content:question}],
-    grammar: 'root ::= [' + keys + ']',
-    cache_prompt: true, max_tokens: 1, temperature: 0, abortSignal,
+export async function reply(turns, abortSignal, onProgress) {
+  const { messages } = contextFor(turns);
+  let content = '', speed = 0;
+  await wllama.createChatCompletion({
+    messages, stream: true, abortSignal, cache_prompt: true, timings_per_token: true,
+    max_tokens: 160, temperature: 0.1, top_p: 0.9, repeat_penalty: 1,
+    onData(chunk) {
+      if (abortSignal?.aborted) return;
+      const delta = chunk.choices?.[0]?.delta?.content;
+      const rate = chunk.timings?.predicted_per_second;
+      if (Number.isFinite(rate) && rate > 0 && chunk.timings.predicted_n > 1) speed = rate;
+      if (delta) {
+        content += delta;
+        onProgress?.(content, speed);
+      }
+    },
   });
-  const token = result.choices[0].message.content;
-  return token?.length === 1 ? guide.ids[keys.indexOf(token)] ?? 'unknown' : 'unknown';
-}
-
-export function reply(turns, signal) {
-  return answer(guide, turns, q => classify(q, signal));
+  return {content: content.trim(), speed};
 }

@@ -204,7 +204,15 @@
 .call-chip[data-state="done"]::after {
   content: ''; width: 32px;
 }
-.ask .retry-model { padding: 5px 2px; text-decoration: underline; text-underline-offset: 3px; }
+.call-chip[data-state="error"] { font-size: .89em; justify-content: center; }
+.call-chip[data-state="error"] .steam { animation: none; }
+.ask .retry-model {
+  flex: none;
+  padding: 10px 6px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ask .retry-model:hover { color: #171915; }
 .call-chip .thinking { margin-right: 6px; }
 .thinking { display: inline-flex; gap: 4px; align-items: center; height: 1.45em; }
 .thinking i { width: 3px; height: 3px; background: currentColor; animation: think 1.1s infinite; }

@@ -2,9 +2,7 @@
 *
 !.gitignore
 !README.md
-!ask
-!example.py
-!test.py
+!build.mjs
 !train.py
 !requirements.txt
 !cluster.sh

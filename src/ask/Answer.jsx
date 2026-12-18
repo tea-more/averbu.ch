@@ -2,7 +2,7 @@ import { contacts, projects } from '../content.js';
 
 const destinations = new Map([
   ...contacts.filter(([name]) => name === 'LinkedIn' || name === 'Email'),
-  ...projects.map(p => [p.short, p.href]),
+  ...projects.map(p => [p.short, p.post ?? p.href]),
 ]);
 const escape = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const links = new RegExp('\\b(' + [...destinations.keys()].map(escape).join('|') + ')\\b', 'g');

@@ -40,7 +40,7 @@ npm run dev
 Open the local address printed by Vite. Save changes to see them in the browser. Press Ctrl+C to stop the development server.
 
 - **src/content.js** contains your name, social destinations, email alias, project titles, dates and links. To add a project, copy an entry to the top of the list and give it a unique id. Use YYYY-MM-DD for the date. A project title links to its website if present, otherwise to its article.
-- **src/ask/guide.json** holds the assistant’s public answers, topic list and aliases. Keep the topic list and ordering paired with **src/ask/adapter.gguf**.
+- **src/ask/knowledge.json** holds short public passages about Timor and his writing. Ship its matching **src/ask/adapter.gguf** from the same training run.
 - **src/style.css** sets the typography, alignment and responsive spacing.
 - **src/art.js** controls the hand positions, brush size and automatic reveal. On touch devices it wanders whenever no finger is down; with a mouse it starts after the cursor rests for 3 seconds (`IDLE_MS`).
 - **index.html** contains the browser title, description, icon links and JavaScript-free fallback.
@@ -50,22 +50,22 @@ After editing, run `npm test`, `npm run build` and `npm run preview` to check th
 
 ## Ask
 
-The prompt outline and download animation use the background's Bayer grid. A wave fills the prompt as bytes arrive. A one-second chrome glow and a ripple along the outline signal that chat is available. Select **Ask about Timor** to open a text field in the palm. The color reveal pauses and the waves flow around individual messages. The white row below the input identifies the active model and processor or the local guide. Replies use one selection token, so the interface omits a streaming rate.
+The prompt outline and download animation use the background's Bayer grid. A wave fills the prompt as bytes arrive. A one-second chrome glow and a ripple along the outline signal that chat is available. Select **Ask about Timor** to open a text field in the palm. The color reveal pauses and the waves flow around individual messages. The footer shows the active processor, model and generation speed in tokens per second (TPS).
 
 Send with Enter, use Shift+Enter for a line break, and press Escape to stop a response or close chat.
 
 Scroll within the conversation to read earlier replies. Use the down arrow to return to the newest message. At the first message, scroll up again or pull down on a touchscreen to close chat. The same gesture works on the background. Scrolling the page to the projects reverses the hand animation. Returning to the cover restores the conversation and open palm. Direct visits to /ask/ open the chat as soon as it can answer.
 
 - **Runtime.** [wllama](https://github.com/ngxson/wllama) runs Qwen3 0.6B in the browser using WebGPU or the CPU. Both WebAssembly builds are hosted with the site. Qwen needs HTTPS or localhost, WebAssembly, workers and browser storage. On iOS it uses one download stream, a smaller context and a single CPU thread.
-- **Local guide.** If model storage is blocked, chat opens without downloading weights. During a slow iOS download the guide becomes available after three seconds. On any device it can answer during a slow warm-up or after a failure. It matches common questions and project names against the same reviewed answers using src/ask/local.js. It can miss unfamiliar phrasing. Once Qwen finishes warming up, the next question uses Qwen and the conversation stays open. After a failed download or startup, use **Retry Qwen** below the input to try again.
-- **Download.** A supported browser begins downloading the 397 MB model from Hugging Face on the first visit, including on phones and metered connections. The 2.3 MB LoRA adapter is served with the site and versioned by its content hash. The origin-private file system caches the base weights and supports resuming a partial transfer. Clearing site data or changing the model revision can trigger another download.
+- **Generation** requires a working model. The prompt displays startup, storage or connection issues when the model is unavailable. An interrupted reply retains the text generated so far. A visitor can stop generation with the stop button or Escape.
+- **Download.** A supported browser begins downloading the 397 MB model from Hugging Face on the first visit, including on phones and metered connections. The 4.6 MB LoRA adapter is served with the site and versioned by its content hash. The origin-private file system caches the base weights and supports resuming a partial transfer. Clearing site data or changing the model revision can trigger another download.
 - **History.** First-party cookies named timor_model and timor_chat last up to a year. They reference the cached model revision and the localStorage entry timor.ask.v1. Questions and answers stay on this browser. Use the trash icon and confirm **Clear chat** to remove the conversation while keeping the model.
-- **Content.** Qwen selects a single topic. src/ask/guide.js checks the request, handles named topics and resolves short follow-ups against the most recent matching answer. src/ask/Answer.jsx uses links from src/content.js. The model can still misunderstand a question. Only the reviewed public export belongs in this repository. Keep all training inputs and private notes separate.
+- **Answers** stream from Qwen. The browser ranks short passages with src/ask/context.js and includes up to three in each prompt. Follow-ups can refer back to the previous user question. Replies may contain mistakes. The model does not learn from visitors. Links in replies use a fixed list of destinations in src/content.js. Keep all training inputs and private notes outside the website.
 - **Configuration.** src/ask/config.js sets the pinned GGUF address, and context size. The model host must allow cross-origin requests. The controls and progress indicator are in src/ask/Ask.jsx and src/ask/CallChip.jsx.
 
 ## Training
 
-[Training and export instructions](training/README.md) cover the local review process, an offline fictional example, the single-GPU LoRA job and verification of its GGUF export. Supply your own private data directory outside the checkout. The website build has no dependency on training data, Python or a cluster.
+[Training and export instructions](training/README.md) cover the local review process, the single-GPU LoRA job and verification of its GGUF export. Supply your own private data directory outside the checkout. The website build has no dependency on training data, Python or a cluster.
 
 ## Artwork
 

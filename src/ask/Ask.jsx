@@ -1,5 +1,5 @@
 import { Answer } from './Answer.jsx';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { projects } from '../content.js';
 import { model } from './config.js';
 import { CallChip, chipProgress, Glyph, Tea } from './CallChip.jsx';
@@ -10,8 +10,23 @@ const starters = ['What is Timor working on?', 'What is ' + projects[0].short + 
 const plain = text => text.replace(/\*\*|__|\x60/g, '');
 const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
+// Streaming a new token only changes the last turn. Keep older answers and
+// their project links intact even in long conversations on slower devices.
+const Message = memo(function Message({ turn: { role, content }, live }) {
+  return (
+    <li className={role}>
+      <span className="sr-only">{role === 'user' ? 'You' : 'Assistant'} </span>
+      {!content && live ? <span className="thinking" role="status">
+        <i/><i/><i/><span className="sr-only">Writing a reply</span>
+      </span> :
+        <p>{role === 'user' ? content : <Answer text={plain(content)} />}{live && <span className="caret" />}</p>}
+    </li>
+  );
+});
+
 function Messages({ turns, busy, fault, send }) {
   const log = useRef(null);
+  const height = useRef(0);
   const [above, setAbove] = useState(false);
   const [below, setBelow] = useState(false);
 
@@ -28,9 +43,14 @@ function Messages({ turns, busy, fault, send }) {
     observer.observe(log.current);
     return () => observer.disconnect();
   }, []);
-  // A guide reply can arrive in the same frame as its question.
+  // Jump to each new question, then let the visitor scroll during the reply.
   useLayoutEffect(() => { log.current.scrollTop = 0; }, [turns.length]);
   useLayoutEffect(() => {
+    const box = log.current;
+    // In a reversed column new lines move the top of the history upward.
+    // Compensate only when someone has scrolled away from the latest turn.
+    if (box.scrollTop < -12) box.scrollTop -= box.scrollHeight - height.current;
+    height.current = box.scrollHeight;
     measure();
   }, [turns, fault]);
 
@@ -40,14 +60,8 @@ function Messages({ turns, busy, fault, send }) {
         tabIndex={above || below ? 0 : -1} aria-label="Conversation">
         {turns.length ? (
           <ol className="turns" role="log" aria-relevant="additions text" aria-busy={busy}>
-            {turns.map(({ role, content }, i) => {
-              const live = busy && i === turns.length - 1;
-              return <li className={role} key={i}>
-                <span className="sr-only">{role === 'user' ? 'You' : 'Assistant'} </span>
-                {!content && live ? <span className="thinking" aria-label="Writing a reply"><i/><i/><i/></span> :
-                  <p>{role === 'user' ? content : <Answer text={plain(content)} />}{live && <span className="caret" />}</p>}
-              </li>;
-            })}
+            {turns.map((turn, i) =>
+              <Message key={i} turn={turn} live={busy && i === turns.length - 1} />)}
             {fault && <li className="fault">Reply interrupted. Please try again.</li>}
           </ol>
         ) : (
@@ -66,17 +80,8 @@ function Messages({ turns, busy, fault, send }) {
   );
 }
 
-function GuideStatus({ phase, part, busy }) {
-  if (phase === 'failed') {
-    return <button type="button" className="retry-model" disabled={busy} onClick={ask.retry}>Retry Qwen</button>;
-  }
-  if (phase === 'unsupported') return <span className="accelerator">on this device</span>;
-  return <span className="accelerator">· {phase === 'fetching'
-    ? 'Downloading Model Weights ' + Math.floor(part * 100) + '%' : 'Starting Qwen'}</span>;
-}
-
 function ChatTools({ state, close }) {
-  const { turns, speed, gpu, busy } = state;
+  const { turns, speed, gpu, busy, phase } = state;
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     if (!confirm) return;
@@ -88,9 +93,8 @@ function ChatTools({ state, close }) {
       <span className="model" title="Runs locally. Answers may be inaccurate.">
         <Tea />
         <span className="model-copy">
-          <span className="model-name">{state.guide ? 'Local guide' : model.name}</span>{' '}
-          {state.guide ? <GuideStatus phase={state.phase} part={state.part} busy={busy} /> :
-            <span className="accelerator">running on your {gpu || 'CPU'}</span>}
+          <span className="model-name">{model.name}</span>{' '}
+          {phase === 'ready' && <span className="accelerator">running on your {gpu || 'CPU'}</span>}
         </span>
       </span>
       <div className="utilities">
@@ -100,7 +104,9 @@ function ChatTools({ state, close }) {
             <button type="button" onClick={() => setConfirm(false)}>Cancel</button>
           </div>
         ) : <>
-          {!state.guide && speed > 0 && <span className="rate" title="Generated tokens per second">{speed.toFixed(1)} TPS</span>}
+          {speed > 0 && <span className="rate" title="Generated tokens per second">
+            {speed.toFixed(1)} <span aria-hidden="true">TPS</span><span className="sr-only">tokens per second</span>
+          </span>}
           {!!turns.length && <button type="button" className="tool" aria-label="Clear conversation"
             title="Clear conversation" disabled={busy} onClick={() => setConfirm(true)}><Glyph kind="clear" /></button>}
           <button type="button" className="tool" aria-label="Close chat" title="Close chat (Esc)"
@@ -121,7 +127,7 @@ export function Ask({ active, requested, toggle, onQuestion, control }) {
   const field = useRef(null);
   const wasOpen = useRef(false);
   const open = requested && invited;
-  const ready = state.guide || phase === 'ready';
+  const ready = phase === 'ready';
   const progress = chipProgress(state);
 
   // The progress contour lives on the same dot grid as the waves. The DOM
@@ -146,15 +152,15 @@ export function Ask({ active, requested, toggle, onQuestion, control }) {
   useLayoutEffect(() => {
     control.chat = open;
     control.update?.();
-    if (active && open && !wasOpen.current) field.current?.focus({ preventScroll: true });
+    if (active && open && ready && !wasOpen.current) field.current?.focus({ preventScroll: true });
     if (!open && wasOpen.current) {
       // A swipe should not transfer the text field's focus ring to the prompt.
       if (active && !control.dismissedByScroll) button.current?.focus({ preventScroll: true });
       control.dismissedByScroll = false;
     }
     if (!active && dock.current?.contains(document.activeElement)) document.activeElement.blur();
-    wasOpen.current = open;
-  }, [open, active, control]);
+    wasOpen.current = open && ready;
+  }, [open, ready, active, control]);
 
   useLayoutEffect(() => {
     if (!field.current || CSS.supports('field-sizing', 'content')) return;
@@ -210,13 +216,14 @@ export function Ask({ active, requested, toggle, onQuestion, control }) {
 
   return (
     <section className="ask" data-open={open} aria-label="Ask about Timor" inert={!active} onKeyDown={keys}>
-      {open && <Messages turns={state.turns} busy={busy} fault={state.fault} send={send} />}
+      {open && (ready || state.turns.length > 0) &&
+        <Messages turns={state.turns} busy={busy} fault={ready && state.fault} send={send} />}
       <div className="ask-dock" ref={dock} data-glow={ready && !invited}>
         {ready && invited && <>
           <span className="ask-rim" aria-hidden="true" />
           <Tea />
         </>}
-        {(!invited || !ready) ? <CallChip state={state} /> : !open ?
+        {(!invited || !ready) ? <CallChip state={state} retry={ask.retry} /> : !open ?
           <button ref={button} type="button" className="ask-launch" onClick={() => toggle(true)}>
             <span className="ask-label">Ask about Timor</span>
             <span className="send-mark"><Glyph kind="enter" /></span>
@@ -226,7 +233,11 @@ export function Ask({ active, requested, toggle, onQuestion, control }) {
               rows={1} maxLength={400} aria-label="Message"
               enterKeyHint="send" autoComplete="off" />
             {busy ? (
-              <button key="stop" className="send-mark stop" type="button" aria-label="Stop generating" onClick={ask.stop}>
+              <button key="stop" className="send-mark stop" type="button" aria-label="Stop generating"
+                title="Stop generating (Esc)" onClick={() => {
+                  ask.stop();
+                  field.current?.focus({ preventScroll: true });
+                }}>
                 <Glyph kind="stop" />
               </button>
             ) : (

@@ -24,16 +24,40 @@ export function Glyph({ kind }) {
   </svg>;
 }
 
-export function chipProgress({ phase, part, cached, guide }) {
-  if (guide || phase === 'ready') return -1;
+export function chipProgress({ phase, part, cached }) {
+  if (phase === 'ready' || phase === 'failed' || phase === 'unsupported') return -1;
   if (cached || phase === 'starting') return 1;
   return Math.max(0, Math.min(1, part || 0));
 }
 
+const problems = {
+  https: 'Open this site over HTTPS to chat.',
+  browser: 'Update your browser to use local chat.',
+  storage: 'Allow site storage for chat.',
+  space: 'Free up space for the model.',
+  download: 'Check your connection.',
+  startup: 'The model couldn’t start.',
+  generation: 'Reply interrupted.',
+};
+
 // Adapted from React Bits CallChip. The check signals that chat is usable.
-export function CallChip({ state }) {
-  const { phase, cached } = state;
-  const done = state.guide || phase === 'ready';
+export function CallChip({ state, retry }) {
+  const { phase, cached, reason } = state;
+  if (phase === 'failed' || phase === 'unsupported') {
+    return (
+      <div className="call-chip" data-state="error">
+        <span className="call-mark"><Tea /></span>
+        <span className="call-copy" role="status">{problems[reason]}</span>
+        {phase === 'failed' ? (
+          <button type="button" className="retry-model" onClick={retry}>
+            {reason === 'generation' ? 'Restart model' : 'Retry'}
+          </button>
+        ) : reason === 'storage' &&
+          <button type="button" className="retry-model" onClick={() => location.reload()}>Reload</button>}
+      </div>
+    );
+  }
+  const done = phase === 'ready';
   const loading = cached || phase === 'starting';
   const percent = Math.floor(chipProgress(state) * 100);
   const label = done ? 'Ready' :

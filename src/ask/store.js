@@ -1,13 +1,11 @@
 // One model and conversation per tab. Scrolling between views does not restart
 // a download, lose a response or hold up the first render.
-import { describe, isIOS, unsupported } from './device.js';
-import { localAnswer } from './local.js';
+import { describe, unsupported } from './device.js';
 import { model } from './config.js';
 import { loadHistory, knownModel, rememberModel, save } from './memory.js';
 
 let state = {
   phase: unsupported ? 'unsupported' : 'idle',
-  guide: !!unsupported,
   reason: unsupported,
   part: 0,
   cached: knownModel(),
@@ -22,7 +20,7 @@ let shown = state;
 let frame = 0;
 const listeners = new Set();
 
-// Coalesce progress updates and quick replies into one render per frame.
+// Coalesce progress updates and streamed tokens into one render per frame.
 function set(change) {
   state = { ...state, ...change };
   frame ||= requestAnimationFrame(() => {
@@ -60,16 +58,14 @@ async function bounded(ms, task, controller = new AbortController()) {
   }
 }
 
-function useGuide() {
-  set({ guide: true, speed: 0 });
-}
-
 function failed(error) {
-  console.warn('Using the local guide.', error);
-  const reason = /QuotaExceeded|NotAllowed|SecurityError/.test(error?.name) ? 'storage'
-    : ['ready', 'starting'].includes(state.phase) ? 'startup' : 'download';
-  engine?.stop().catch(() => {});
-  set({ phase: 'failed', reason, guide: true, speed: 0, gpu: null });
+  console.warn('Local model unavailable.', error);
+  const reason = error?.name === 'QuotaExceededError' ? 'space'
+    : /NotAllowed|SecurityError/.test(error?.name) ? 'storage'
+    : state.phase === 'starting' ? 'startup'
+    : state.phase === 'ready' ? 'generation' : 'download';
+  if (state.phase === 'starting' || state.phase === 'ready') engine.stop().catch(() => {});
+  set({ phase: 'failed', reason, gpu: null });
 }
 
 async function boot() {
@@ -77,8 +73,8 @@ async function boot() {
   // but block its use in private windows or sandboxed frames.
   try {
     await bounded(5000, () => navigator.storage.getDirectory());
-  } catch {
-    set({ phase: 'unsupported', reason: 'storage', guide: true });
+  } catch (error) {
+    set({ phase: 'failed', reason: error?.name === 'QuotaExceededError' ? 'space' : 'storage' });
     return;
   }
 
@@ -95,24 +91,16 @@ async function boot() {
   }, signal));
   rememberModel(true);
   set({ phase: 'starting', part: 1, cached: true });
-  const timer = setTimeout(useGuide, 4000);
-  try {
-    const device = await bounded(3000, describe).catch(() => ({ gpu: null, lean: true }));
-    const onGpu = await bounded(60000, signal => engine.start(file, device, signal));
-    set({ phase: 'ready', guide: false, gpu: onGpu ? device.gpu : null });
-  } finally {
-    clearTimeout(timer);
-  }
+  const device = await bounded(3000, describe).catch(() => ({ gpu: null, lean: true }));
+  const onGpu = await bounded(60000, signal => engine.start(file, device, signal));
+  set({ phase: 'ready', gpu: onGpu ? device.gpu : null });
 }
 
 // Call on entry, including on phones and CPU-only machines. wllama checks its
 // cache under a cross-tab lock and resumes an interrupted download itself.
 export function preload() {
   if (state.phase === 'unsupported' || startup) return startup;
-  // Let iPhone visitors ask during the transfer. Qwen takes over on the
-  // next question after warm-up, without remounting the open conversation.
-  const timer = isIOS() ? setTimeout(useGuide, 3000) : undefined;
-  return startup = boot().catch(failed).finally(() => clearTimeout(timer));
+  return startup = boot().catch(failed);
 }
 
 // An interrupted transfer, unavailable GPU or temporary startup error should
@@ -132,48 +120,46 @@ export function clear() {
 
 export const stop = () => halt?.abort();
 
-async function respond(prompt, controller) {
-  if (!state.guide) {
-    try {
-      return await bounded(15000, signal => engine.reply(prompt, signal), controller);
-    } catch (error) {
-      if (controller.signal.reason?.name === 'AbortError') throw error;
-      failed(error);
-    }
-  }
-  return localAnswer(prompt);
-}
-
-// Keep the question if the visitor navigates away during inference.
+// Keep the question and any tokens already displayed if the visitor leaves.
 window.addEventListener('pagehide', () => {
   if (state.busy) save(state.turns);
 });
 
 export async function send(text) {
   text = text.trim();
-  if (!text || state.busy || !(state.guide || state.phase === 'ready')) return;
+  if (!text || state.busy || state.phase !== 'ready') return;
   const asked = [...state.turns, { role: 'user', content: text }];
   save(asked);
   set({ turns: [...asked, { role: 'assistant', content: '' }], busy: true, fault: false, speed: 0 });
-  halt = new AbortController();
-  const { signal } = halt;
+  const controller = new AbortController();
+  halt = controller;
+  function display(content, speed) {
+    const rate = Number.isFinite(speed) && speed > 0 ? speed : 0;
+    set({ turns: [...asked, { role: 'assistant', content, speed: rate }], speed: rate });
+  }
   try {
     // A stopped answer may have left a question with no reply. Preserve it
     // on screen without inserting two consecutive user turns in the prompt.
-    const prompt = asked.filter((turn, i) => asked[i + 1]?.role !== turn.role);
-    const content = await respond(prompt, halt);
-    if (signal.reason?.name === 'AbortError') return;
-    if (content?.trim()) set({ turns: [...asked, { role: 'assistant', content }] });
+    const prompt = asked.filter((turn, i) => asked[i + 1]?.role !== turn.role)
+      .map(({ role, content }) => ({ role, content }));
+    // Slow CPUs need time to process the prompt. Only time out a stalled
+    // stream, and ignore any late worker events after cancellation.
+    const result = await bounded(60000, (signal, reset) => engine.reply(prompt, signal, (content, speed) => {
+      if (signal.aborted || halt !== controller) return;
+      reset();
+      display(content, speed);
+    }), controller);
+    controller.signal.throwIfAborted();
+    if (result.content?.trim()) display(result.content, result.speed);
     else set({ fault: true });
   } catch (error) {
-    if (!signal.aborted && error?.name !== 'AbortError') {
-      console.error('Local generation interrupted.', error);
-      set({ fault: true });
-    }
+    if (controller.signal.reason?.name === 'AbortError') return;
+    failed(error);
+    set({ fault: true });
   } finally {
     halt = null;
     const turns = state.turns.at(-1).content.trim() ? state.turns : asked;
     save(turns);
-    set({ turns, busy: false });
+    set({ turns, busy: false, speed: turns.at(-1).speed || 0 });
   }
 }
