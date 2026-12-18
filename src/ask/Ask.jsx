@@ -28,9 +28,8 @@ function Messages({ turns, busy, fault, send }) {
     observer.observe(log.current);
     return () => observer.disconnect();
   }, []);
-  useLayoutEffect(() => {
-    if (busy) log.current.scrollTop = 0;
-  }, [busy]);
+  // A guide reply can arrive in the same frame as its question.
+  useLayoutEffect(() => { log.current.scrollTop = 0; }, [turns.length]);
   useLayoutEffect(() => {
     measure();
   }, [turns, fault]);
@@ -44,7 +43,7 @@ function Messages({ turns, busy, fault, send }) {
             {turns.map(({ role, content }, i) => {
               const live = busy && i === turns.length - 1;
               return <li className={role} key={i}>
-                <span className="sr-only">{role === 'user' ? 'You' : model.voice} </span>
+                <span className="sr-only">{role === 'user' ? 'You' : 'Assistant'} </span>
                 {!content && live ? <span className="thinking" aria-label="Writing a reply"><i/><i/><i/></span> :
                   <p>{role === 'user' ? content : <Answer text={plain(content)} />}{live && <span className="caret" />}</p>}
               </li>;
@@ -67,6 +66,15 @@ function Messages({ turns, busy, fault, send }) {
   );
 }
 
+function GuideStatus({ phase, part, busy }) {
+  if (phase === 'failed') {
+    return <button type="button" className="retry-model" disabled={busy} onClick={ask.retry}>Retry Qwen</button>;
+  }
+  if (phase === 'unsupported') return <span className="accelerator">on this device</span>;
+  return <span className="accelerator">· {phase === 'fetching'
+    ? 'Downloading Model Weights ' + Math.floor(part * 100) + '%' : 'Starting Qwen'}</span>;
+}
+
 function ChatTools({ state, close }) {
   const { turns, speed, gpu, busy } = state;
   const [confirm, setConfirm] = useState(false);
@@ -80,8 +88,9 @@ function ChatTools({ state, close }) {
       <span className="model" title="Runs locally. Answers may be inaccurate.">
         <Tea />
         <span className="model-copy">
-          <span className="model-name">{model.name}</span>{' '}
-          <span className="accelerator">running on your {gpu || 'CPU'}</span>
+          <span className="model-name">{state.guide ? 'Local guide' : model.name}</span>{' '}
+          {state.guide ? <GuideStatus phase={state.phase} part={state.part} busy={busy} /> :
+            <span className="accelerator">running on your {gpu || 'CPU'}</span>}
         </span>
       </span>
       <div className="utilities">
@@ -91,7 +100,7 @@ function ChatTools({ state, close }) {
             <button type="button" onClick={() => setConfirm(false)}>Cancel</button>
           </div>
         ) : <>
-          {speed > 0 && <span className="rate" title="Generated tokens per second">{speed.toFixed(1)} TPS</span>}
+          {!state.guide && speed > 0 && <span className="rate" title="Generated tokens per second">{speed.toFixed(1)} TPS</span>}
           {!!turns.length && <button type="button" className="tool" aria-label="Clear conversation"
             title="Clear conversation" disabled={busy} onClick={() => setConfirm(true)}><Glyph kind="clear" /></button>}
           <button type="button" className="tool" aria-label="Close chat" title="Close chat (Esc)"
@@ -112,7 +121,7 @@ export function Ask({ active, requested, toggle, control }) {
   const field = useRef(null);
   const wasOpen = useRef(false);
   const open = requested && invited;
-  const ready = phase === 'ready';
+  const ready = state.guide || phase === 'ready';
   const progress = chipProgress(state);
 
   // The progress contour lives on the same dot grid as the waves. The DOM
@@ -123,7 +132,7 @@ export function Ask({ active, requested, toggle, control }) {
   }, [control, progress]);
 
   // Leave the successful check visible briefly. A direct visit to /ask/
-  // starts the hand turn as soon as the warm-up finishes.
+  // starts the hand turn as soon as chat is available.
   useEffect(() => {
     if (!ready || invited) return;
     const rect = dock.current.getBoundingClientRect();

@@ -3,6 +3,13 @@ export const unsupported = globalThis.isSecureContext === false ? 'https'
   : typeof WebAssembly !== 'object' || typeof Worker === 'undefined' ? 'browser'
   : !navigator.storage?.getDirectory ? 'storage' : null;
 
+// iPadOS can use a desktop user agent. Keep the model off the graphics
+// device on iOS, where it competes with the page's animated WebGL canvas.
+export function isIOS() {
+  return /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
 const makers = {
   apple: ['Apple', /apple/i],
   nvidia: ['NVIDIA', /nvidia|geforce/i],
@@ -44,6 +51,7 @@ function renderer() {
 }
 
 export async function describe() {
+  if (isIOS()) return { gpu: null, lean: true };
   const adapter = await navigator.gpu?.requestAdapter().catch(() => null);
   const info = adapter?.info ?? {};
   const [maker, family] = makers[info.vendor] ?? [];

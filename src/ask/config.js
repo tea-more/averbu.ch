@@ -5,17 +5,15 @@
 // never goes stale.
 export const model = {
   name: 'Qwen3 0.6B',
-  // What the model calls itself, and the label beside its answers.
-  voice: 'Qwen',
   url: 'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/50968a4468ef4233ed78cd7c3de230dd1d61a56b/Qwen3-0.6B-Q4_K_M.gguf',
   megabytes: 397,
 };
 
-// Room for the topic menu and the question, in tokens. Each token of room costs
-// this model about 110 KB of memory, so phones and small laptops get half.
-// Qwen3 reasons out loud before answering unless told not to.
-export const context = lean => ({
-  n_ctx: lean ? 2048 : 4096,
+// One short menu and a single question, never the whole transcript. Limit
+// both the context and the temporary prompt-processing buffers on iOS.
+export const context = (lean, ios) => ({
+  n_ctx: ios ? 1024 : lean ? 2048 : 4096,
+  ...(ios && { n_batch: 128, n_ubatch: 64, n_threads: 1 }),
   n_parallel: 1,
   default_template_kwargs: { enable_thinking: false },
 });

@@ -29,6 +29,8 @@ export async function answer({answers,aliases}, turns, classify) {
   const text = norm(q);
   const hits = Object.keys(aliases).filter(k => aliases[k].some(s => text.includes(norm(s))));
   // Distinguish a language request from an invitation to interview.
+  if (answers.languages && /\blanguages?\b/i.test(q) && /\b(speak|speaks|spoken|fluent)\b/i.test(q)
+    && !/\b(programming|coding|code)\b/i.test(q)) return answers.languages;
   if (hits.includes('languages') && !/\b(school|literature|embassy)\b/i.test(q)) return answers.languages;
   const id = await classify(q);
   if (!Object.hasOwn(answers,id)) return answers.unknown;

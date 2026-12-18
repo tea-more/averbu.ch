@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@wllama/wllama": "4.1.0",
+    "@wllama/wllama-compat": "4.1.0",
     "ogl": "^1.0.11",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
